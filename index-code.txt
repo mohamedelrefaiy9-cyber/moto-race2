@@ -1,0 +1,84 @@
+<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>سباق الموتوسيكلات</title>
+<meta name="claude:search" content="لعبة سباق موتوسيكلات أونلاين بالعربي. بتسوق وتتفادى العربيات، تفول من البنزينة، وتدردش مع اللاعبين في الكافتيريا.">
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;800&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#e9d9b0;--card:#fff8e6;--ink:#1d2433;--hot:#d7263d;--sign:#0f7c5a;color-scheme:light;box-sizing:border-box;padding:env(safe-area-inset-top,0) 0 env(safe-area-inset-bottom,0)}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#151a27;--card:#222a3d;--ink:#f4ead0;color-scheme:dark}}
+:root[data-theme=dark]{--bg:#151a27;--card:#222a3d;--ink:#f4ead0;color-scheme:dark}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font-family:Cairo,sans-serif}
+main{max-width:420px;margin:auto;padding:8px}
+h1{font-size:1.3rem;margin:0 0 6px}
+button,input{font:inherit;border:2px solid var(--ink);border-radius:8px;padding:6px 10px;background:var(--card);color:var(--ink)}
+button{font-weight:800;cursor:pointer;touch-action:manipulation;user-select:none}
+.row{display:flex;gap:6px;margin:6px 0;align-items:center}.row>*{flex:1;min-width:0}
+canvas{width:100%;display:block;border-radius:10px;touch-action:none}
+#fuel{height:10px;background:var(--sign);border-radius:5px}
+#log{height:50vh;overflow:auto;background:var(--card);border-radius:10px;padding:10px}
+#log p{margin:0 0 6px;overflow-wrap:anywhere}[hidden]{display:none!important}
+.go{background:var(--hot);color:#fff}
+</style></head><body><main>
+<h1>سباق الموتوسيكلات</h1>
+<div class="row"><input id="name" maxlength="14" aria-label="اسمك" placeholder="اسمك"><button id="tab">الكافتيريا ☕</button></div>
+<div id="net">بيتم الاتصال…</div>
+<section id="race">
+<div id="hud"></div><div style="background:#8884;border-radius:5px"><div id="fuel"></div></div>
+<canvas id="c" width="360" height="460"></canvas>
+<div class="row" dir="ltr"><button id="l">◀</button><button id="g" class="go">بنزين</button><button id="r">▶</button></div>
+<div class="row"><button id="pump">فوّل ⛽</button><button id="start">سباق جديد</button></div>
+<div id="board"></div>
+</section>
+<section id="cafe" hidden>
+<div id="who"></div><div id="log"></div>
+<div class="row"><input id="msg" maxlength="120" placeholder="قول حاجة للقعدة" style="flex:4"><button id="send">ابعت</button></div>
+</section>
+</main><script>
+const $=id=>document.getElementById(id),x=$('c').getContext('2d'),GOAL=3000,LANE=[60,140,220,300];
+let room=null,peers=[],lane=1,dist=0,speed=0,fuel=100,gas=false,cars=[],hit=0,done=0,t0=Date.now(),last=performance.now(),sent=0,seen={};
+try{$('name').value=localStorage.n||''}catch(e){}
+$('name').onchange=()=>{try{localStorage.n=$('name').value}catch(e){}push()};
+const nm=()=>$('name').value.trim()||'سواق';
+const push=()=>room&&room.presence({n:nm(),d:Math.round(dist),l:lane,c:!$('cafe').hidden}).catch(()=>{});
+const move=s=>lane=Math.max(0,Math.min(3,lane+s));
+$('l').onclick=()=>move(-1);$('r').onclick=()=>move(1);
+const g=$('g');g.onpointerdown=e=>{gas=true;g.setPointerCapture(e.pointerId)};g.onpointerup=g.onpointercancel=()=>gas=false;
+onkeydown=e=>{if(e.target.tagName=='INPUT')return;if(e.key=='ArrowLeft')move(-1);if(e.key=='ArrowRight')move(1);if(e.key=='ArrowUp'){gas=true;e.preventDefault()}};
+onkeyup=e=>{if(e.key=='ArrowUp')gas=false};
+// البنزينة كل 500 متر وطولها 80 متر
+const atPump=()=>dist%500>420&&lane==3;
+let filling=false;
+$('pump').onclick=()=>{if(atPump()){filling=true;speed=0}else if(fuel<=0){filling=true;dist=Math.max(0,dist-100)}};
+$('start').onclick=()=>{dist=0;speed=0;fuel=100;cars=[];done=0;filling=false;t0=Date.now()};
+$('tab').onclick=()=>{const c=$('cafe').hidden;$('cafe').hidden=!c;$('race').hidden=c;gas=false;$('tab').textContent=c?'ارجع للسباق 🏍️':'الكافتيريا ☕';push()};
+function say(who,t){const p=document.createElement('p'),b=document.createElement('b');b.textContent=who+': ';p.append(b,String(t).slice(0,120));$('log').append(p);while($('log').children.length>60)$('log').firstChild.remove();$('log').scrollTop=1e6}
+function send(){const t=$('msg').value.trim();if(!t)return;say(nm(),t);$('msg').value='';if(room)room.presence({n:nm(),m:t,i:Date.now()}).catch(()=>say('النظام','الرسالة ما اتبعتتش'))}
+$('send').onclick=send;$('msg').onkeydown=e=>{if(e.key=='Enter')send()};
+function bike(px,py,col,label){x.fillStyle='#111';x.fillRect(px-5,py-26,10,14);x.fillRect(px-5,py+12,10,14);x.fillStyle=col;x.fillRect(px-9,py-14,18,28);x.fillRect(px-17,py-10,34,4);x.fillStyle='#fff';x.beginPath();x.arc(px,py,8,0,7);x.fill();x.font='bold 13px Cairo';x.textAlign='center';x.fillText(label,px,py-30)}
+function frame(now){const dt=Math.min(.05,(now-last)/1000);last=now;
+const racing=!$('race').hidden;
+if(racing){
+if(filling){fuel=Math.min(100,fuel+40*dt);speed=0;if(fuel>=100||gas)filling=false}
+else{const top=fuel>0&&!done?(hit>now?20:90):0;speed+=((gas?top:0)-speed)*dt*(gas?1.2:2);dist+=speed*dt;fuel=Math.max(0,fuel-speed*dt*.13)}
+if(!done&&dist>=GOAL)done=(Date.now()-t0)/1000;
+if(Math.random()<dt*speed/70){const l=Math.random()*4|0;if(!cars.some(c=>c.y<100))cars.push({l,y:-40})}
+for(const c of cars){c.y+=speed*dt*3;if(c.l==lane&&Math.abs(c.y-380)<40&&hit<now){hit=now+1200;speed=10}}
+cars=cars.filter(c=>c.y<520)}
+x.fillStyle='#c9a45c';x.fillRect(0,0,360,460);x.fillStyle='#3b404c';x.fillRect(20,0,320,460);
+x.fillStyle='#f4ead0';for(let i=1;i<4;i++)for(let y=(dist*3)%60-60;y<460;y+=60)x.fillRect(19+i*80,y,3,30);
+for(let k=0;k<=GOAL/500;k++){const y=380-(k*500+460-dist)*3;if(y>-60&&y<760){x.fillStyle='#0f7c5a';x.fillRect(260,y-240,80,240);x.fillStyle='#fff';x.font='bold 18px Cairo';x.textAlign='center';x.fillText('⛽ بنزينة',300,y-120)}}
+const fy=380-(GOAL-dist)*3;if(fy>-10)for(let i=0;i<32;i++){x.fillStyle=(i+(i>>4))%2?'#000':'#fff';x.fillRect(20+(i%16)*20,fy+(i>>4)*10,20,10)}
+x.fillStyle='#e9b824';for(const c of cars)x.fillRect(LANE[c.l]-22,c.y-28,44,56);
+for(const p of peers){if(p.sameTab)continue;const q=p.presence,y=380-(+q.d-dist)*3;if(q.n&&!q.c&&y>-20&&y<480)bike(LANE[q.l]||140,y,'#2b8fd6',String(q.n).slice(0,14))}
+bike(LANE[lane],380,hit>now?'#888':'#d7263d',nm());
+$('hud').textContent=`${Math.round(dist)} / ${GOAL} متر، السرعة ${Math.round(speed*2)}`+(done?`، وصلت في ${done.toFixed(1)} ثانية 🏁`:filling?'، بتفوّل…':atPump()?'، دوس فوّل':fuel<=0?'، البنزين خلص، دوس فوّل':'، البنزينة في الحارة اليمين');
+$('fuel').style.width=fuel+'%';$('fuel').style.background=fuel<25?'var(--hot)':'var(--sign)';
+if(now-sent>150){sent=now;push();const all=[[nm()+' (انت)',dist],...peers.filter(p=>!p.sameTab&&p.presence.n).map(p=>[String(p.presence.n).slice(0,14),+p.presence.d||0])].sort((a,b)=>b[1]-a[1]);$('board').textContent=all.map((a,i)=>`${i+1}. ${a[0]} ${Math.round(a[1])}م`).join(' | ');$('who').textContent='على التربيزة: '+[nm(),...peers.filter(p=>!p.sameTab&&p.presence.c).map(p=>String(p.presence.n).slice(0,14))].join('، ')}
+requestAnimationFrame(frame)}
+requestAnimationFrame(frame);
+// الاتصال بالسيرفر
+function connect(){const ws=new WebSocket((location.protocol=='https:'?'wss://':'ws://')+location.host);let me=null;
+ws.onopen=()=>{$('net').textContent='متصل';room={presence:p=>{if(ws.readyState!=1)return Promise.reject();ws.send(JSON.stringify(p));return Promise.resolve()}};push()};
+ws.onmessage=e=>{const d=JSON.parse(e.data);if(d.me){me=d.me;return}peers=d.peers.map(p=>({peer:p.id,sameTab:p.id===me,presence:p.s}));$('net').textContent=`متصل، لاعبين: ${peers.length}`;for(const p of peers){const q=p.presence;if(!p.sameTab&&q.m&&seen[p.peer]!==q.i){seen[p.peer]=q.i;say(String(q.n).slice(0,14),q.m)}}};
+ws.onclose=()=>{room=null;peers=[];$('net').textContent='الاتصال قطع، بيحاول تاني…';setTimeout(connect,3000)}}
+connect();
+</script></body></html>
